@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const context=vm.createContext({});
+vm.runInContext(readFileSync(new URL('../reader-config.js',import.meta.url),'utf8'),context);
+const {selectedChats}=context.__emtReaderRules;
+const chats=[...Array.from({length:45},(_,i)=>({name:`Channel ${i}`,kind:'channel'})),{name:'Group A',kind:'group'}];
+assert.equal(selectedChats({chats}).length,0,'new mode requires explicit selection');
+assert.equal(selectedChats({chats,channelSelection:chats.map(c=>c.name)}).length,40);
+assert.equal(selectedChats({chats,channelSelection:['Group A']}).length,1,'a group is selectable too (2026-10-15)');
+assert.equal(selectedChats({chats,channelSelection:['Group A',...chats.map(c=>c.name)]}).length,40,'groups and channels share the one limit of 40');
+assert.equal(selectedChats({chats:[{name:'Someone',kind:'person'}],channelSelection:['Someone']}).length,0,'any other kind is never selectable');
+assert.equal(selectedChats({chats,channelSelection:['Channel 0','CHANNEL 0','Channel 1']}).length,2);
+assert.equal(selectedChats({chats,channelSelection:['Removed']}).length,0);
+assert.equal(selectedChats({chats,channelListOnly:false}).length,46,'legacy mode retains saved list');
+console.log('PASS: explicit selection, groups and channels share limit 40, other kinds refused, normalized duplicates, removed names, legacy mode');

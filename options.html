@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Control Tower Agent — Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header><div class="title">Control Tower Agent — Settings</div></header>
+
+  <main>
+    <section>
+      <h2>Groups &amp; channels to read</h2>
+      <p class="hint">This is your saved list; Search OFF mode reads only the checked groups and channels. Write the name exactly as WhatsApp shows it (capital letters and extra spaces do not matter). Any other chat — and every personal chat — is never read.</p>
+      <label class="switch"><input type="checkbox" id="channelListOnly"> <span>Selected mode (up to 40 groups + channels) — Search OFF</span></label>
+      <p class="hint">Select up to 40 groups and channels below. This mode opens a channel from the Channels list and a group from the Chats list, by scrolling — it never types in search. Keep the Chats list filter on All and the group not archived. A chat opened by name that turns out to be a person's chat is not read. Other saved groups/channels are excluded from new capture. Sidebar scanning is bounded; a missing group or channel stays incomplete. Changing the mode or selection stops the current pass.</p>
+      <div id="channelScope" class="hint"></div>
+      <div class="add">
+        <input id="name" placeholder="Group or channel name" autocomplete="off">
+        <select id="kind"></select>
+        <button id="add">Add</button>
+      </div>
+      <details>
+        <summary>Paste several (one per line)</summary>
+        <textarea id="many" rows="5" placeholder="Pune Transport Loads&#10;Gujarat Truck Group"></textarea>
+        <button id="addMany">Add all</button>
+      </details>
+      <div id="listMsg" class="msg"></div>
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Type</th><th>Read in Search OFF mode</th><th></th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <div id="empty" class="hint">No groups or channels yet — nothing is read until you add one.</div>
+    </section>
+
+    <section>
+      <h2>Auto-read</h2>
+      <p class="hint">Start and stop it from the extension popup (Read now / Stop). Once started it reads the active selection shown above in a loop — the next round starts about half a minute after the last one ends. It does not scroll back to midnight: the first visit reads from where WhatsApp opens the chat (the unread messages), and later visits continue after the last message it read. It keeps running while you use WhatsApp and may switch chats during use. It never sends a WhatsApp message.</p>
+      <div class="warn">⚠ WhatsApp does not allow automated use of WhatsApp Web. Auto-read clicks and scrolls for you, and an account doing this can be banned. Use it at your own risk.</div>
+      <div class="row"><span>Last round</span><b id="last">—</b></div>
+      <div id="sendSummary" class="hint"></div>
+      <div id="progressSummary" class="hint"></div>
+      <table><thead><tr><th>Group / channel</th><th>Status</th><th>Details</th></tr></thead><tbody id="progressRows"></tbody></table>
+      <div id="autoMsg" class="msg"></div>
+    </section>
+    <section>
+      <h2>Reading speed &amp; pauses</h2>
+      <p class="hint">Today means midnight to midnight in Asia/Kolkata. The original WhatsApp date/time is saved; unknown dates/times are skipped and reported. Changing speed affects upcoming actions. Messages already queued from older days remain saved but are not sent in today-only mode.</p>
+      <div class="presetButtons"><button id="timingDefault">Default</button><button id="timingFast">Fast</button><button id="timingSuperfast">Superfast</button><button id="timingRelaxed">Relaxed</button></div>
+      <p class="hint">Superfast uses larger overlapping scroll steps and minimal reading pauses. It still waits for loading and capture acknowledgement; actual speed depends on WhatsApp. Keep Daily scan from midnight ON to include earlier messages today. Edit values below, then Save timings. Min/max values are picked randomly within your range. Loading checks and exact-name verification stay enabled in every preset.</p>
+      <table id="timingTable"><thead><tr><th>Setting</th><th>Minimum / value</th><th>Maximum</th><th>Unit</th></tr></thead><tbody id="timingRows"></tbody></table>
+      <button id="saveTimings">Save timings</button><div id="timingMsg" class="msg"></div>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

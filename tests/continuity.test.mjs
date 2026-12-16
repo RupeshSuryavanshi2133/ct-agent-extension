@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../autoread.js',import.meta.url),'utf8');
+const block=source.slice(source.indexOf('  function hasOverlap'),source.indexOf('  async function captureCurrent'));
+const context=vm.createContext({});vm.runInContext(block,context);
+const overlap=(a,b)=>vm.runInContext(`hasOverlap({entries:${JSON.stringify(a.map(id=>({id})))}},{entries:${JSON.stringify(b.map(id=>({id})))}})`,context);
+assert.equal(overlap(['1','2','3'],['3','4','5']),true);
+assert.equal(overlap(['1','2','3'],['5','6','7']),false);
+assert.equal(overlap(['1'],[]),false);
+console.log('PASS: missing virtualized ranges cannot be treated as continuous capture.');

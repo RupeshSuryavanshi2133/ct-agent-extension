@@ -1,0 +1,25 @@
+[hidden] { display: none !important; }
+:root { --green: #2ca01c; --slate: #1e293b; --muted: #64748b; --line: #e2e8f0; --danger: #dc2626; }
+* { box-sizing: border-box; }
+body { width: 320px; margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1e293b; background: #fff; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--slate); color: #fff; }
+.title { font-weight: 600; }
+header select { font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 4px; border: 0; }
+section { padding: 10px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+input:not([type=checkbox]) { font: inherit; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; width: 100%; }
+button { font: inherit; font-weight: 600; padding: 6px 10px; border-radius: 6px; border: 0; background: var(--green); color: #fff; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+#otpRow { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.hint { color: var(--muted); font-size: 12px; }
+.who { display: flex; justify-content: space-between; }
+.who a { color: var(--muted); font-size: 12px; }
+.switch { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--green); }
+.status .row { display: flex; justify-content: space-between; }
+.status .row span { color: var(--muted); }
+.status .row b { font-weight: 600; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.error { color: var(--danger); font-size: 12px; }
+.msg { padding: 6px 12px 10px; font-size: 12px; color: var(--muted); min-height: 1em; }
+.diag { font: 11px/1.4 ui-monospace, monospace; color: var(--muted); background: #f8fafc; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; word-break: break-all; }
+button.secondary { background: #fff; color: var(--slate); border: 1px solid #cbd5e1; }
+.hint a { color: var(--green); }

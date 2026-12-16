@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Control Tower Agent",
+  "version": "0.3.11",
+  "description": "Control Tower Agent: reads the messages of the WhatsApp groups and channels on your Settings list and sends them to the Control Tower backend. With Replies on, it types the backend's approved replies into those groups.",
+  "action": {
+    "default_title": "Control Tower Agent",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "scripting",
+    "alarms",
+    "unlimitedStorage",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://web.whatsapp.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://controltower.headtler.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "reader-config.js",
+        "content.js",
+        "autoread.js",
+        "sender.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

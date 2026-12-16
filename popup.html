@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Control Tower Agent</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="title">Control Tower Agent</div>
+    <select id="backend" title="Where messages are sent"></select>
+  </header>
+
+  <section id="login" hidden>
+    <div class="hint">Connect this PC with its agent key (from the backend's AGENT_KEYS). Messages captured before you connect are kept and sent after.</div>
+    <input id="agentKey" type="password" placeholder="Agent key" autocomplete="off">
+    <button id="connect">Connect</button>
+  </section>
+
+  <section id="main" hidden>
+    <div class="who"><span id="who"></span> <a href="#" id="logout">Log out</a></div>
+    <label class="switch">
+      <input type="checkbox" id="capture">
+      <span>Capture</span>
+    </label>
+    <div class="hint">Reads only the active selection in your <a href="#" id="settings">Settings</a> list. Personal chats are never read or sent.</div>
+    <label class="switch">
+      <input type="checkbox" id="replies">
+      <span>Replies — let the agent type in WhatsApp</span>
+    </label>
+    <div class="hint">Off by default. When on, replies the backend sends are typed into the selected <b>groups</b> (only those the backend's REPLY_CHATS also allows).</div>
+  </section>
+
+  <section class="status">
+    <div class="row"><span>Open chat</span><b id="chat">—</b></div>
+    <div class="row"><span>Last read</span><b id="lastRead">—</b></div>
+    <div id="diag" class="diag" hidden></div>
+    <div class="row"><span>Groups / channels</span><b id="listed">0</b></div>
+    <div class="row"><span>Auto-read</span><b id="auto" title="">off</b></div>
+    <div id="progress" class="hint"></div>
+    <button id="runNow" class="secondary">Read now</button>
+    <button id="stopAuto" class="secondary">Stop</button>
+    <div class="row"><span>Waiting to send</span><b id="queued">0</b></div>
+    <div class="row" id="earlierRow" title="Captured on an earlier day or without a date — kept, never sent (only today's messages are sent)" hidden><span>Earlier day / no date (not sent)</span><b id="earlier">0</b></div>
+    <div class="row"><span>Sent today</span><b id="sentToday">0</b></div>
+    <div class="row"><span>Last sent</span><b id="lastOk">—</b></div>
+    <div class="row"><span>Last reply</span><b id="lastReply" title="">—</b></div>
+    <div id="error" class="error" hidden></div>
+    <button id="sendNow">Send now</button>
+  </section>
+
+  <div id="msg" class="msg"></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
