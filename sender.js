@@ -123,7 +123,12 @@
   const EMOJI_SEARCH = { '🆗': 'ok', '👍': 'thumbs up', '✅': 'check' };
   const QUICK_LABELS = { '👍': ['thumbs up', 'like'], '🙏': ['folded hands', 'thank'] };   // names the tray may use for its quick reactions
   const shown = (el) => !!el && el.isConnected && el.getClientRects().length > 0;
-  const hover = (el) => { for (const t of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove']) el.dispatchEvent(new MouseEvent(t, { bubbles: t !== 'mouseenter' && t !== 'pointerenter', cancelable: true, view: window })); };
+  const mouse = (el, types) => {
+    const r = el.getBoundingClientRect(), at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    for (const t of types) el.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, { bubbles: !/enter|leave/.test(t), cancelable: true, view: window, ...at }));
+  };
+  const hover = (el) => mouse(el, ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove']);
+  const unhover = (el) => mouse(el, ['pointerout', 'pointerleave', 'mouseout', 'mouseleave']);
   const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
   const clickable = (el) => el?.closest('button, [role="button"], [role="menuitem"], [role="option"], [tabindex]') ?? el;
   const labelsNear = (root) => [...new Set([...(root ?? document).querySelectorAll('[data-icon], [aria-label]')]
@@ -151,19 +156,24 @@
     if (!EMOJI_SEARCH[emoji]) return { status: 'FAILED', error: `unsupported reaction ${emoji}` };
     return auto.withChat({ name: command.chatName, kind: 'group' }, async (helpers) => {
       const { waitFor, messagePane } = helpers;
-      let row = await waitFor(() => cap.findRow(command.target?.messageId, command.target?.text), 3000);
+      const locate = () => cap.findRow(command.target?.messageId, command.target?.text);
+      let row = await waitFor(locate, 3000);
       let scrolled = false;
+      if (!row) {
+        // A chat opens at its unread line: a fresh message can be BELOW what is loaded — look there before going up.
+        scrolled = true;
+        row = await findNewerRow(locate, helpers);
+      }
       if (!row) {
         // Not on screen: an older message (a memo booked hours after its AWB was posted) — scroll up to it.
         const found = await findOlderRow(command.target, helpers);
-        scrolled = found.steps > 0;
         if (!found.row) {
-          if (scrolled) backToNewest(messagePane);
+          backToNewest(messagePane);
           return { status: 'FAILED', error: `step 1: the message to react to was not found — ${found.why}` };
         }
         row = found.row;
       }
-      try { return await placeReaction(row, emoji, helpers); }
+      try { return await placeReaction(row, emoji, helpers, locate); }
       finally { if (scrolled) backToNewest(messagePane); }
     });
   }
@@ -206,21 +216,66 @@
     }
     return { row: null, steps, why: `searched ${steps} screens up (${Math.round(FIND_BUDGET_MS / 1000)} s)` };
   }
+  // Go to the chat's newest message, letting WhatsApp load what is below: → the row, or null once the end is reached.
+  async function findNewerRow(locate, { waitFor, messagePane, isOpen }) {
+    for (let i = 0; i < 15 && isOpen(); i++) {
+      const pane = messagePane?.();
+      if (!pane) return null;
+      pane.scrollTop = pane.scrollHeight;
+      const height = pane.scrollHeight;
+      await waitFor(() => locate() || (messagePane?.()?.scrollHeight ?? 0) > height, 1200);
+      const row = locate();
+      if (row) return row;
+      if ((messagePane?.()?.scrollHeight ?? 0) <= height) return null;   // nothing more came: this is the end
+    }
+    return null;
+  }
   // Leave the chat where a person expects it: at its newest message.
   function backToNewest(messagePane) {
     const pane = messagePane?.();
     if (pane) pane.scrollTop = pane.scrollHeight;
   }
 
-  async function placeReaction(row, emoji, { pause, timing, press, waitFor, isOpen }) {
-    if (hasReaction(row, emoji)) return { status: 'SENT', error: null };   // already there — never twice
-    row.scrollIntoView({ block: 'center' });
-    await pause(timing('navigation'));
-    const bubble = row.querySelector('[data-pre-plain-text]')?.parentElement ?? row;
-    hover(row); hover(bubble);
-    const area = row.closest('[role="row"]') ?? row.parentElement ?? row;
-    const reactBtn = await waitFor(() => findIn(area, ['[aria-label="React"]', '[aria-label^="React" i]', '[data-icon="react"]', '[data-icon*="react" i]', '[data-icon="emoji-react"]']), 4000);
-    if (!reactBtn) return { status: 'FAILED', error: `step 2: React button not found on hover — near the message: ${labelsNear(area)}` };
+  // ── The React button (0.3.12). It was looked for after ONE hover, and 8 of the 👍 of 11–18 December failed there, on
+  // texts, photos and PDFs alike: WhatsApp redraws a message while its chat is still loading (the button then belongs to
+  // the new copy, not to the one hovered) and shows nothing for a hover while the list is moving. So: wait until the
+  // message stands still, hover the copy that is on the page NOW, and try again — nothing is pressed before the button
+  // is there, so trying again can never put or take a reaction twice.
+  const HOVER_TRIES = 4, HOVER_WAIT_MS = 2000, STILL_WAIT_MS = 2500;
+  const REACT_BUTTON = ['[aria-label="React"]', '[aria-label^="React" i]', '[data-icon="react"]', '[data-icon*="react" i]', '[data-icon="emoji-react"]'];
+  const areaOf = (row) => row.closest('[role="row"]') ?? row.parentElement ?? row;
+  async function standsStill(live, waitFor) {
+    let last = null, same = 0;
+    await waitFor(() => {
+      const row = live(), top = row?.getBoundingClientRect().top;
+      same = row && last?.row === row && Math.abs(last.top - top) < 1 ? same + 1 : 0;
+      last = { row, top };
+      return same >= 2;
+    }, STILL_WAIT_MS, 150);
+  }
+
+  async function placeReaction(first, emoji, { pause, timing, press, waitFor, isOpen }, locate) {
+    let row = first;
+    // the message as it is on the page now; the last copy seen while WhatsApp is swapping it
+    const live = () => { const now = locate(); if (now) row = now; return row; };
+    if (hasReaction(live(), emoji)) return { status: 'SENT', error: null };   // already there — never twice
+    let reactBtn = null, tries = 0, copies = 1;
+    while (!reactBtn && tries < HOVER_TRIES) {
+      if (!isOpen()) return { status: 'FAILED', error: 'step 2: the chat changed before the React button came' };
+      tries++;
+      const before = row;
+      live().scrollIntoView({ block: 'center' });
+      await pause(timing('navigation'));
+      await standsStill(live, waitFor);
+      if (live() !== before) copies++;
+      if (hasReaction(row, emoji)) return { status: 'SENT', error: null };
+      const targets = [row, row.querySelector('[data-pre-plain-text]')?.parentElement].filter(Boolean);
+      if (tries > 1) targets.forEach(unhover);   // a hover WhatsApp thinks it already has is no news to it
+      targets.forEach(hover);
+      reactBtn = await waitFor(() => findIn(areaOf(live()), REACT_BUTTON), HOVER_WAIT_MS);
+    }
+    if (!reactBtn) return { status: 'FAILED', error: `step 2: React button not found after ${tries} tries (message redrawn ${copies - 1} times) — near the message: ${labelsNear(areaOf(live()))}` };
+    const sent = { status: 'SENT', error: tries > 1 ? `React button came on try ${tries}${copies > 1 ? ', the message was redrawn' : ''}` : null };   // the note says which of the two it was
     // Watch what the React press adds to the page — the tray's own markup is what a failure reports.
     const added = [];
     const obs = new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1) added.push(n); });
@@ -235,9 +290,9 @@
       obs.disconnect();
       if (!isOpen()) return { status: 'FAILED', error: 'the chat changed before picking the emoji' };
       press(clickable(quick));
-      const ok = await waitFor(() => hasReaction(row, emoji), 6000, 250);
+      const ok = await waitFor(() => hasReaction(live(), emoji), 6000, 250);
       if (!ok) esc();
-      return ok ? { status: 'SENT', error: null } : { status: 'UNCONFIRMED', error: `pressed ${emoji} in the tray but the reaction was not seen. Tray: ${shapeOf(added)}` };
+      return ok ? sent : { status: 'UNCONFIRMED', error: `pressed ${emoji} in the tray but the reaction was not seen. Tray: ${shapeOf(added)}` };
     }
     const moreSels = ['[aria-label="More reactions" i]', '[aria-label*="more reaction" i]', '[aria-label="More" i]', '[aria-label*="add reaction" i]', '[aria-label*="more emoji" i]', '[data-icon="plus"]', '[data-icon*="plus" i]', '[data-icon*="add" i]', '[data-testid*="more" i]', '[data-testid*="plus" i]'];
     const more = await waitFor(() => findIn(document, moreSels, (el) => !row.contains(el) || !el.closest('[data-pre-plain-text]')), 4000);
@@ -258,9 +313,9 @@
     if (!pick) { esc(); return { status: 'FAILED', error: `step 5: ${emoji} not offered after searching "${word}"` }; }
     if (!isOpen()) return { status: 'FAILED', error: 'the chat changed before picking the emoji' };
     press(clickable(pick));
-    const done = await waitFor(() => hasReaction(row, emoji), 6000, 250);
+    const done = await waitFor(() => hasReaction(live(), emoji), 6000, 250);
     if (!done) esc();
-    return done ? { status: 'SENT', error: null } : { status: 'UNCONFIRMED', error: 'picked the emoji but the reaction was not seen on the message' };
+    return done ? sent : { status: 'UNCONFIRMED', error: 'picked the emoji but the reaction was not seen on the message' };
   }
 
   // ── FETCHING a message's photos again (fetch_photos, 2026-12-11). The backend saw an album arrive with

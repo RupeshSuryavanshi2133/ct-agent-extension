@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Control Tower Agent",
-  "version": "0.3.11",
+  "version": "0.3.12",
   "description": "Control Tower Agent: reads the messages of the WhatsApp groups and channels on your Settings list and sends them to the Control Tower backend. With Replies on, it types the backend's approved replies into those groups.",
   "action": {
     "default_title": "Control Tower Agent",
