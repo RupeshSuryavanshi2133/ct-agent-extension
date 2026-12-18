@@ -184,8 +184,16 @@
   // So: scroll UP a screen at a time, letting WhatsApp load older messages, until the message is
   // found — or the loaded messages are already older than it (passed without a match), or the chat's
   // start is reached, or FIND_BUDGET_MS runs out. Afterwards the chat goes back to its newest message.
-  const FIND_BUDGET_MS = 75000, FIND_MAX_STEPS = 120, PASSED_MARGIN_MS = 5 * 60000, LOAD_WAIT_MS = 4000;
+  const FIND_BUDGET_MS = 75000, FIND_MAX_STEPS = 120, PASSED_MARGIN_MS = 5 * 60000, LOAD_WAIT_MS = 4000, TOP_TRIES = 4;
   const hhmm = (t) => new Date(t + 5.5 * 3600000).toISOString().slice(11, 16);   // IST, for the report
+  // What stands at the top of the loaded chat, for the report: the oldest time loaded, and WhatsApp's own line or button
+  // about older messages (never a message's text).
+  function topOfChat(messagePane) {
+    const oldest = Date.parse(window.__emtWaCapture.oldestLoadedAt?.() ?? '');
+    const line = [...(messagePane?.()?.querySelectorAll('button, [role="button"], span, div') ?? [])]
+      .find((el) => !el.closest('[data-id], .message-in, .message-out') && !el.querySelector('[data-id]') && el.textContent.trim().length < 120 && /older messages|syncing|your phone/i.test(el.textContent));
+    return [`oldest loaded ${Number.isFinite(oldest) ? hhmm(oldest) : 'unknown'}`, line && `WhatsApp shows "${line.textContent.trim().slice(0, 100)}"`].filter(Boolean).join('; ');
+  }
   async function findOlderRow(target, { pause, timing, waitFor, messagePane, isOpen }) {
     const cap = window.__emtWaCapture;
     const look = () => cap.findRow(target?.messageId, target?.text);
@@ -201,12 +209,25 @@
         return { row: null, steps, why: `scrolled up past ${hhmm(targetAt)} and it was not there` };
       }
       if (pane.scrollTop <= 4) {
-        // At the top WhatsApp loads older messages and moves the list down when they arrive; nothing
-        // arriving within LOAD_WAIT_MS means this is as far back as the chat goes.
-        const moved = await waitFor(() => look() || (messagePane?.()?.scrollTop ?? 0) > 4, LOAD_WAIT_MS);
+        // At the top WhatsApp loads older messages. They can come with the list moved down, or above a view that stays at
+        // the top, or slowly, or only when the top is reached AGAIN (0.3.13: after a refresh of the tab, the 👍 of
+        // 18 December stopped here three times). So: look for any sign of them, and arrive at the top up to TOP_TRIES times.
+        const firstId = () => messagePane?.()?.querySelector('[data-id]')?.getAttribute('data-id') ?? null;
+        const before = firstId();
+        let came = false;
+        for (let n = 0; n < TOP_TRIES && !came && isOpen() && Date.now() < until; n++) {
+          if (n) {
+            const p = messagePane?.();
+            if (!p) break;
+            p.scrollTop = Math.round(p.clientHeight / 2);
+            if (!(await pause(250))) return { row: null, steps, why: 'stopped' };
+            if (firstId() === before) p.scrollTop = 0;
+          }
+          came = !!(await waitFor(() => look() || (messagePane?.()?.scrollTop ?? 0) > 4 || firstId() !== before, LOAD_WAIT_MS));
+        }
         const row = look();
         if (row) return { row, steps: steps + 1 };
-        if (!moved) return { row: null, steps, why: `reached the start of the loaded chat after ${steps} screens` };
+        if (!came) return { row: null, steps, why: `reached the start of the loaded chat after ${steps} screens (${topOfChat(messagePane)})` };
         continue;
       }
       pane.scrollBy({ top: -Math.max(200, pane.clientHeight * 0.8), behavior: 'instant' });
